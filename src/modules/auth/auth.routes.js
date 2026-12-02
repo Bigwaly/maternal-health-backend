@@ -20,16 +20,6 @@ router.post("/login", loginUser);
 // Protected route
 router.get("/me", authenticateUser, getCurrentUser);
 
-router.get(
-  "/admin-test",
-  authenticateUser,
-  authorizeRoles("ADMIN"),
-  (req, res) => {
-    res.status(200).json({
-      success: true,
-      message: "Welcome, Administrator"
-    });
-  }
-);
+
 
 export default router;
