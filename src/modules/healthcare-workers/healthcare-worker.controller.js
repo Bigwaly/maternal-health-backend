@@ -378,6 +378,90 @@ export const updateWorkerAvailability = async (req, res) => {
 };
 
 
+// Healthcare worker updates their own availability
+export const updateMyAvailability = async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const allowedStatuses = [
+      "AVAILABLE",
+      "UNAVAILABLE",
+      "ON_LEAVE"
+    ];
+
+    const { availabilityStatus } = req.body;
+
+    if (!allowedStatuses.includes(availabilityStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid availability status"
+      });
+    }
+
+    let worker;
+
+    await session.withTransaction(async () => {
+      worker = await HealthcareWorker.findOneAndUpdate(
+        { user: req.user.userId },
+        {
+          $set: { availabilityStatus },
+          $inc: { bookingVersion: 1 }
+        },
+        {
+          new: true,
+          runValidators: true,
+          session
+        }
+      );
+
+      if (!worker) {
+        const error = new Error("Healthcare worker profile not found");
+        error.statusCode = 404;
+        throw error;
+      }
+
+      if (availabilityStatus !== "AVAILABLE") {
+        const existingAppointment = await Appointment.findOne({
+          healthcareWorker: worker._id,
+          status: {
+            $in: ["REQUESTED", "CONFIRMED"]
+          },
+          scheduledAt: {
+            $gte: new Date()
+          }
+        }).session(session);
+
+        if (existingAppointment) {
+          const error = new Error(
+            "Cannot change availability while future appointments are pending or confirmed"
+          );
+          error.statusCode = 409;
+          throw error;
+        }
+      }
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Your availability status has been updated successfully",
+      healthcareWorker: worker
+    });
+
+  } catch (error) {
+    console.error("Update my availability error:", error);
+
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode
+        ? error.message
+        : "Unable to update your availability"
+    });
+
+  } finally {
+    await session.endSession();
+  }
+};
+
 // 6. Verify professional credentials
 export const verifyHealthcareWorker = async (req, res) => {
   try {
@@ -406,6 +490,49 @@ export const verifyHealthcareWorker = async (req, res) => {
     return res.status(400).json({
       success: false,
       message: "Unable to verify healthcare worker"
+    });
+  }
+};
+
+// Get mothers associated with the logged-in healthcare worker
+export const getMyMothers = async (req, res) => {
+  try {
+    // Find the healthcare worker profile linked to the logged-in user
+    const worker = await HealthcareWorker.findOne({
+      user: req.user.userId
+    });
+
+    if (!worker) {
+      return res.status(404).json({
+        success: false,
+        message: "Healthcare worker profile not found"
+      });
+    }
+
+    // Find all mothers who have had appointments with this worker
+    const motherIds = await Appointment.distinct("mother", {
+      healthcareWorker: worker._id
+    });
+
+    // Retrieve the mothers' basic profile information
+    const mothers = await User.find({
+      _id: { $in: motherIds },
+      role: "MOTHER",
+      isActive: true
+    })
+      .select("fullName email phone createdAt")
+      .sort({ fullName: 1 });
+
+    return res.status(200).json({
+      success: true,
+      count: mothers.length,
+      mothers
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve mothers",
+      error: error.message
     });
   }
 };

@@ -15,11 +15,34 @@ import appointmentRoutes from "./modules/appointments/appointment.routes.js";
 
 import maternalRecordRoutes from "./modules/maternal-records/maternal-record.routes.js";
 
+import followUpRoutes from "./modules/follow-ups/follow-up.routes.js";
+
+import messagingRoutes from "./modules/messaging/messaging.routes.js";
+
+import swaggerUi from "swagger-ui-express";
+import swaggerSpec from "./config/swagger.js";
+
 const app = express();
 
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
+
+// Swagger API Documentation
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+/**
+ * @swagger
+ * /api/v1/health:
+ *   get:
+ *     summary: Check API health
+ *     description: Checks whether the MamaCare+ API is running.
+ *     tags:
+ *       - System
+ *     responses:
+ *       200:
+ *         description: API is running successfully
+ */
 
 // Health check
 app.get("/api/v1/health", (req, res) => {
@@ -46,5 +69,11 @@ app.use("/api/v1/appointments", appointmentRoutes);
 
 // Maternal record routes
 app.use("/api/v1/maternal-records", maternalRecordRoutes);
+
+// Follow-up routes
+app.use("/api/v1/follow-ups", followUpRoutes);
+
+// Messaging routes
+app.use("/api/v1/messaging", messagingRoutes);
 
 export default app;

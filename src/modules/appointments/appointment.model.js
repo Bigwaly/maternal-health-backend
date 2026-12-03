@@ -40,14 +40,22 @@ const appointmentSchema = new mongoose.Schema(
       maxlength: 500
     },
 
-    status: {
+    initiatedBy: {
+  type: String,
+  enum: ["MOTHER", "HEALTH_WORKER"],
+  default: "MOTHER",
+  required: true
+},
+
+       status: {
       type: String,
       enum: [
         "REQUESTED",
         "CONFIRMED",
         "REJECTED",
         "CANCELLED",
-        "COMPLETED"
+        "COMPLETED",
+        "MISSED"
       ],
       default: "REQUESTED"
     },
@@ -56,8 +64,19 @@ const appointmentSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 500
+    },
+
+    missedAt: {
+      type: Date
+    },
+
+    missedNote: {
+      type: String,
+      trim: true,
+      maxlength: 500
     }
   },
+
   {
     timestamps: true
   }
