@@ -52,12 +52,15 @@ export const getHealthcareWorkerById = async (req, res) => {
 // 3. Create a healthcare worker profile (Admin only)
 export const createHealthcareWorker = async (req, res) => {
   try {
-    const { userId, facilityId, specialty } = req.body;
+    const { userId, facilityId, professionalRole, specialty } = req.body;
 
-    if (!userId || !facilityId || !specialty) {
+    // Accept either professionalRole or specialty
+    const role = professionalRole || specialty;
+
+    if (!userId || !facilityId || !role) {
       return res.status(400).json({ 
         success: false, 
-        message: "User ID, Facility ID, and Specialty are required" 
+        message: "User ID, Facility ID, and Professional Role are required" 
       });
     }
 
@@ -65,16 +68,19 @@ export const createHealthcareWorker = async (req, res) => {
       return res.status(400).json({ success: false, message: "Invalid User ID or Facility ID" });
     }
 
+    // Check if user exists and is a HEALTH_WORKER
     const user = await User.findOne({ _id: userId, role: "HEALTH_WORKER" });
     if (!user) {
       return res.status(404).json({ success: false, message: "Valid Healthcare Worker user not found" });
     }
 
+    // Check if facility exists
     const facility = await Facility.findById(facilityId);
     if (!facility) {
       return res.status(404).json({ success: false, message: "Facility not found" });
     }
 
+    // Check if worker profile already exists for this user
     const existingWorker = await HealthcareWorker.findOne({ user: userId });
     if (existingWorker) {
       return res.status(400).json({ success: false, message: "Healthcare worker profile already exists for this user" });
@@ -83,7 +89,7 @@ export const createHealthcareWorker = async (req, res) => {
     const worker = await HealthcareWorker.create({
       user: userId,
       facility: facilityId,
-      specialty,
+      professionalRole: role,
       isVerified: true,
       availabilityStatus: "AVAILABLE"
     });
