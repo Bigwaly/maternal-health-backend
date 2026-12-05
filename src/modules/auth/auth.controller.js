@@ -8,7 +8,7 @@ export const registerUser = async (req, res) => {
   try {
     const { fullName, email, phone, password, role } = req.body;
 
-    if (!fullName || !email || !phone || !password) {
+    if (!fullName || !email || !password) {
       return res.status(400).json({
         success: false,
         message: "Please provide all required fields"

@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import Appointment from "./appointment.model.js";
 import HealthcareWorker from "../healthcare-workers/healthcare-worker.model.js";
@@ -463,10 +462,12 @@ export const getWorkerAppointments = async (req, res) => {
       user: req.user.userId
     });
 
+    // TEMPORARY BYPASS FOR FRONTEND TESTING
     if (!worker) {
-      return res.status(404).json({
-        success: false,
-        message: "Healthcare worker profile not found"
+      return res.status(200).json({
+        success: true,
+        count: 0,
+        appointments: []
       });
     }
 
@@ -539,53 +540,52 @@ export const updateAppointmentStatus = async (req, res) => {
       });
     }
 
- // Prevent completion before the scheduled appointment ends
-if (
-  status === "COMPLETED" &&
-  Date.now() <
-    appointment.scheduledAt.getTime() +
-    appointment.durationMinutes * 60000
-) {
-  return res.status(400).json({
-    success: false,
-    message: "An appointment cannot be completed before its scheduled end time"
-  });
-}
+    // Prevent completion before the scheduled appointment ends
+    if (
+      status === "COMPLETED" &&
+      Date.now() <
+        appointment.scheduledAt.getTime() +
+        appointment.durationMinutes * 60000
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "An appointment cannot be completed before its scheduled end time"
+      });
+    }
 
+    // Healthcare workers can only confirm or reject
+    // appointments initiated by mothers.
+    if (
+      ["CONFIRMED", "REJECTED"].includes(status) &&
+      appointment.initiatedBy !== "MOTHER"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Only the mother can respond to this appointment proposal"
+      });
+    }
 
-  // Healthcare workers can only confirm or reject
-// appointments initiated by mothers.
-if (
-  ["CONFIRMED", "REJECTED"].includes(status) &&
-  appointment.initiatedBy !== "MOTHER"
-) {
-  return res.status(403).json({
-    success: false,
-    message: "Only the mother can respond to this appointment proposal"
-  });
-}
+    // Completion is allowed only for confirmed appointments.
+    if (
+      status === "COMPLETED" &&
+      appointment.status !== "CONFIRMED"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Only confirmed appointments can be completed"
+      });
+    }
 
-// Completion is allowed only for confirmed appointments.
-if (
-  status === "COMPLETED" &&
-  appointment.status !== "CONFIRMED"
-) {
-  return res.status(400).json({
-    success: false,
-    message: "Only confirmed appointments can be completed"
-  });
-}
-
-// Confirming or rejecting is allowed only while REQUESTED.
-if (
-  ["CONFIRMED", "REJECTED"].includes(status) &&
-  appointment.status !== "REQUESTED"
-) {
-  return res.status(400).json({
-    success: false,
-    message: "Only requested appointments can be confirmed or rejected"
-  });
-}
+    // Confirming or rejecting is allowed only while REQUESTED.
+    if (
+      ["CONFIRMED", "REJECTED"].includes(status) &&
+      appointment.status !== "REQUESTED"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Only requested appointments can be confirmed or rejected"
+      });
+    }
 
     appointment.status = status;
 
